@@ -38,11 +38,16 @@ dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;p
 @media(min-width:900px){body{height:100dvh}}
 @media(max-width:899px){main{grid-template-columns:1fr 1fr}.workspace{grid-column:1/-1;grid-row:1}.panes{min-height:57vh}aside{border-top:1px solid var(--line)}}
 @media(max-width:560px){.brand small{display:none}.brand,.files{flex:1 0 auto}.panes{flex-direction:column}.pane+.pane{border-left:0;border-top:1px solid var(--line)}.pane{min-height:38vh}}
+#symDialog{width:min(390px,calc(100vw - 32px))}
+#symDialog h2{margin-top:0;font-size:12px}
+#symHint{color:var(--soft);line-height:1.55}
+#symLeft{color:#c3e3ff;border-color:#587897}#symRight{color:#ffd48d;border-color:#8f6738}
+#symLeft:enabled:hover,#symRight:enabled:hover{background:#364152}
 </style>
 </head>
 <body>
 <header>
-<div class="brand"><span>◈</span><div><strong>Designer Elite</strong><small>POLİGON ATÖLYESİ / 01</small></div></div>
+<div class="brand"><span>◈</span><div><strong>Designer Elite</strong><small>POLİGON ATÖLYESİ / 02</small></div></div>
 <nav aria-label="Çalışma alanı"><a href="./freesculptforai.html">Heykel</a><span aria-current="page">Düzenleme modu</span></nav>
 <div class="files"><button id="open">Dosya aç</button><button id="save">Proje kaydet</button><button id="obj" class="primary">OBJ dışa aktar</button><input id="file" type="file" accept=".json,.obj,.despoly,.desculpt" hidden></div>
 </header>
@@ -63,6 +68,7 @@ dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;p
 <button id="divide">Yüzleri böl</button>
 <button id="merge">Ortada birleştir <kbd>M</kbd></button>
 <button id="flip">Normalleri çevir</button>
+<button id="symCut" title="X düzleminde seçili nesneyi kes ve bir yarısını aynala">Kes ve aynala <kbd>Alt+X</kbd></button>
 <button id="remove">Seçiliyi sil <kbd>X</kbd></button>
 </div></section>
 <section><h2>Geçmiş</h2><div class="grid two"><button id="undo">Geri al</button><button id="redo">Yinele</button></div></section>
@@ -93,6 +99,13 @@ dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;p
 </aside>
 </main>
 <footer><span id="status" role="status">Hazır. Dörtgeni seç veya boş ağ ekleyip V ile kendi noktalarını koy.</span><span id="stats"></span></footer>
+<dialog id="symDialog" aria-labelledby="symTitle">
+<form method="dialog"><h2 id="symTitle">Hangi yarı kalsın?</h2>
+<p id="symObject"></p><p id="symHint">Seçmediğin yarı silinecek. Seçtiğin yarının aynası, kesim çizgisindeki ortak noktalarla birleştirilecek.</p>
+<div class="field"><label for="symX">Kesim X</label><input id="symX" type="number" step="any"></div>
+<div class="grid two"><button id="symLeft" value="left">Solu koru</button><button id="symRight" value="right">Sağı koru</button></div>
+<div class="grid two"><button id="symZero" type="button">X = 0</button><button value="cancel" formnovalidate autofocus>İptal</button></div></form>
+</dialog>
 <dialog id="renameDialog"><form method="dialog"><label for="newName">Nesne adı</label><input id="newName" maxlength="80" required><div class="grid two"><button value="cancel" formnovalidate>İptal</button><button value="ok" class="primary">Kaydet</button></div></form></dialog>
 <script>'use strict';
 const CAP={objects:24,vertices:160000,faces:320000,corners:1000000,bytes:48000000};
@@ -245,6 +258,86 @@ function limits(models){let v=0,f=0,c=0;for(const m of models){v+=m.vertices.len
 }
 if(typeof module!=='undefined')module.exports={topo,makeTopology,extrude,inset,divide,merge,removeParts,faceNormal,primitive,limits};
 
+/*
+ * Symmetrize uses an X-normal world plane (vertical in front view).
+ * Split intersections are shared by source edge ID. Reflections reuse
+ * the split-plane vertex IDs, so the two halves have a welded seam.
+ */
+function facePiecesForCut(m,f){
+ const n=faceNormal(m,f),a=n.reduce((best,x,i)=>Math.abs(x)>Math.abs(n[best])?i:best,0);
+ const d=[0,1,2].filter(i=>i!==a),p=f.map(i=>d.map(j=>m.vertices[i][j]));
+ const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const area=p.reduce((s,u,i)=>{const v=p[(i+1)%p.length];return s+u[0]*v[1]-v[0]*u[1];},0);
+ const span=p.reduce((s,v)=>Math.max(s,Math.abs(v[0]-p[0][0]),Math.abs(v[1]-p[0][1])),0);
+ const tol=Math.max(1e-22,span*span*1e-11),s=Math.sign(area);
+ if(Math.abs(area)<=tol)throw Error('Kesim düzleminde sıfır alanlı bir yüz var.');
+ if(p.every((v,i)=>turn(p[(i+p.length-1)%p.length],v,p[(i+1)%p.length])*s>=-tol))return [f];
+ // Splitting a concave loop directly may connect disconnected islands.
+ // Ear-clip only crossing concave faces; untouched faces and convex n-gons stay intact.
+ const loop=p.map((_,i)=>i),out=[];
+ const inside=(q,a,b,c)=>turn(a,b,q)*s>=-tol&&turn(b,c,q)*s>=-tol&&turn(c,a,q)*s>=-tol;
+ while(loop.length>3){
+  let found=false;
+  for(let i=0;i<loop.length;i++){
+   const j=loop[(i+loop.length-1)%loop.length],k=loop[i],l=loop[(i+1)%loop.length];
+   if(turn(p[j],p[k],p[l])*s<=tol||loop.some(x=>x!==j&&x!==k&&x!==l&&inside(p[x],p[j],p[k],p[l])))continue;
+   out.push([f[j],f[k],f[l]]);loop.splice(i,1);found=true;break;
+  }
+  if(!found)throw Error('Kesişen veya bozuk bir içbükey yüz kesilemiyor. Önce yüzü böl.');
+ }
+ out.push(loop.map(i=>f[i]));return out;
+}
+function cutMirror(m,x,keep){
+ if(!Number.isFinite(x)||Math.abs(x)>maxCoord||![-1,1].includes(keep))throw Error('Geçerli bir kesim konumu ve taraf seç.');
+ if(!m.vertices.length)throw Error('Nesnede kesilecek geometri yok.');
+ const scale=m.vertices.reduce((s,p)=>Math.max(s,Math.abs(p[0]-x)),0);
+ const tol=clamp(scale*1e-8,1e-9,1e-5),left=m.vertices.map(p=>keep*(p[0]-x));
+ if(!left.some(d=>d>tol))throw Error('Seçtiğin tarafta tutulacak geometri yok.');
+ const out=emptyMesh(m.name),source=new Map(),intersect=new Map(),onPlane=new Set(),coplanar=[],seamBoundaries=new Set();
+ const emit=p=>{const i=out.vertices.length;out.vertices.push(p);return i;};
+ function original(i){
+  if(source.has(i))return source.get(i);
+  const p=[...m.vertices[i]],seam=Math.abs(p[0]-x)<=tol;if(seam)p[0]=x;
+  const id=emit(p);if(seam)onPlane.add(id);source.set(i,id);return id;
+ }
+ function between(a,b){
+  if(Math.abs(left[a])<=tol)return original(a);if(Math.abs(left[b])<=tol)return original(b);
+  const k=key(a,b);if(intersect.has(k))return intersect.get(k);
+  const t=left[a]/(left[a]-left[b]),p=add(m.vertices[a],mul(sub(m.vertices[b],m.vertices[a]),t));p[0]=x;
+  const i=emit(p);onPlane.add(i);intersect.set(k,i);return i;
+ }
+ function addClipped(f){
+  const indices=[];
+  for(let i=0;i<f.length;i++){
+   const a=f[(i+f.length-1)%f.length],b=f[i],ai=left[a]>=-tol,bi=left[b]>=-tol;
+   if(ai!==bi)indices.push(between(a,b));if(bi)indices.push(original(b));
+  }
+  const r=indices.filter((a,j)=>a!==indices[(j+indices.length-1)%indices.length]);
+  if(r.length<3||new Set(r).size!==r.length||!faceNormal(out,r).some(Boolean))return;
+  for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];if(onPlane.has(a)&&onPlane.has(b))seamBoundaries.add(key(a,b));}
+  out.faces.push(r);
+ }
+ for(let i=0;i<m.vertices.length;i++)if(left[i]>=-tol)original(i);
+ for(const face of m.faces){
+  const min=face.some(i=>left[i]<-tol),positive=face.some(i=>left[i]>tol);
+  if(!positive){if(!min)coplanar.push(face.map(original));continue;}
+  if(min)for(const f of facePiecesForCut(m,face))addClipped(f);else addClipped(face);
+ }
+ for(const [a,b] of m.loose){
+  const ai=left[a]>=-tol,bi=left[b]>=-tol;if(!ai&&!bi)continue;
+  const u=ai?original(a):between(a,b),v=bi?original(b):between(a,b);
+  if(u!==v)out.loose.push([u,v]);
+ }
+ const remap=out.vertices.map((p,id)=>onPlane.has(id)?id:emit([2*x-p[0],p[1],p[2]]));
+ for(const f of out.faces.slice())out.faces.push(f.map(i=>remap[i]).reverse());
+ for(const e of out.loose.slice())if(e.some(i=>!onPlane.has(i)))out.loose.push(e.map(i=>remap[i]));
+ // A face on the cut plane attached to retained faces would become an
+ // interior wall after reflection (e.g. cut exactly on a cube side).
+ for(const f of coplanar)if(!f.some((a,i)=>seamBoundaries.has(key(a,f[(i+1)%f.length]))))out.faces.push(f);
+ limits([out]);return out;
+}
+if(typeof module!=='undefined')module.exports={cutMirror,facePiecesForCut};
+
 const $=id=>document.getElementById(id);
 const slot=(el,view)=>({el,cv:el.querySelector('canvas'),img:el.querySelector('img'),badge:el.querySelector('.viewBadge'),view,...views[view],zoom:1,pan:[0,0],target:[0,0,0],size:1});
 const panes=[slot($('pane0'),'front'),slot($('pane1'),'right')];
@@ -336,6 +429,7 @@ function draw(){
  });
  if(drag?.kind==='box'&&drag.i===i){const {origin,last}=drag;ctx.fillStyle='#ffcb7131';ctx.strokeStyle='#ffcf73';ctx.lineWidth=1;ctx.setLineDash([6,3]);
  ctx.fillRect(origin[0],origin[1],last[0]-origin[0],last[1]-origin[1]);ctx.strokeRect(origin[0],origin[1],last[0]-origin[0],last[1]-origin[1]);ctx.setLineDash([]);}
+ paintSymGuide(ctx,cam,i);
  p.drawable={cam,sets,faces};showRef(p,cam);
  }
 }
@@ -393,6 +487,10 @@ for(const [i,p] of panes.entries()){
  p.cv.addEventListener('wheel',e=>{if(geometryGesture)return;e.preventDefault();p.zoom=clamp(p.zoom*Math.exp(-e.deltaY*.0012),.045,45);schedule();},{passive:false});
  p.cv.addEventListener('pointerdown',e=>{
   if(drag||e.button>2)return;e.preventDefault();p.cv.focus({preventScroll:true});const a=viewportPoint(p,e);activePane=i;updatePanes();
+  if(tool==='symcut'){
+   if(e.button===2){setTool('select');status('Kesim iptal edildi.');return;}
+   if(e.button===0&&symDraft?.i===i){moveSymDraft(p,a[0]);chooseCutSide();}return;
+  }
   if(geometryGesture){if(e.button===2){finishTransform(false);return;}finishTransform(true);return;}
   if(e.button===2||e.altKey||e.button===1){drag={i,id:e.pointerId,kind:e.button===1||e.shiftKey?'pan':'orbit',origin:a,pan:[...p.pan],yaw:p.yaw,pitch:p.pitch};p.cv.setPointerCapture(e.pointerId);return;}
   if(tool==='point'){placePoint(p,...a);return;}
@@ -404,6 +502,7 @@ for(const [i,p] of panes.entries()){
  });
  p.cv.addEventListener('pointermove',e=>{
   const a=viewportPoint(p,e);
+  if(tool==='symcut'){moveSymDraft(p,a[0]);return;}
   if(!drag&&geometryGesture?.i===i){stepTransform(a);return;}
   if(!drag||drag.id!==e.pointerId||drag.i!==i)return;
   const [dx,dy]=sub(a,drag.origin);
@@ -426,6 +525,7 @@ function refresh(){
  $('undo').disabled=!saved.length;$('redo').disabled=!future.length;
  $('stats').textContent=current()?current().vertices.length.toLocaleString('tr')+' nokta · '+reloadTopo()[active].size.toLocaleString('tr')+' kenar · '+current().faces.length.toLocaleString('tr')+' yüz · '+selection.size+' seçili':'Sahne boş';
  $('rename').disabled=$('removeObject').disabled=!current();$('obj').disabled=!models.length;
+ $('symCut').disabled=!current()?.vertices.length;
  schedule();
 }
 const stateCopy=()=>({models:structuredClone(models),active,mode,select:[...selection]});
@@ -479,10 +579,12 @@ function vectorForExtrude(){
 function exactExtrude(){edit('Seçim dışa uzatıldı.',()=>extrude(selected(),mode,selection,vectorForExtrude(),amount()));}
 function exactMove(){edit('Seçim taşındı.',()=>{const m=selected();const ids=selectedVertices(m,mode,selection),a=axisVector[$('axis').value]??camera(panes[activePane]).r;const d=mul(a,amount());for(const i of ids)m.vertices[i]=add(m.vertices[i],d);});}
 function setTool(t){
- tool=t;$('cursorMode').classList.toggle('on',tool==='point');$('boxMode').classList.toggle('on',tool==='box');
+ if(t!=='symcut')symDraft=null;
+ tool=t;$('symCut').classList.toggle('on',t==='symcut');$('symCut').setAttribute('aria-pressed',String(t==='symcut'));$('cursorMode').classList.toggle('on',tool==='point');$('boxMode').classList.toggle('on',tool==='box');
  for(const p of panes)p.cv.style.cursor=tool==='select'?'default':'crosshair';
  if(tool==='point')status('Nokta yerleştirme: tuvale tıkla, ardından F ile kenar/yüz kur. Esc: çık.');
  if(tool==='box')status('Kutu seçim: tuvalde bir dikdörtgen sürükle.');
+ schedule();
 }
 function placePoint(p,x,y){edit('Nokta çizim düzlemine eklendi.',()=>{
  const m=current();if(!m)throw Error('Önce boş ağ veya başka bir nesne ekle.');
@@ -492,6 +594,68 @@ function placePoint(p,x,y){edit('Nokta çizim düzlemine eklendi.',()=>{
  let v=camera(p).unproject(x,y,depth);if($('snap').checked)v=v.map(a=>Math.round(a*10)/10);
  const ids=mode==='v'?[...selection]:[];ids.push(m.vertices.length);m.vertices.push(v);return {mode:'v',select:ids};
  });}
+let symDraft=null;
+function beginSymCut(){
+ if(geometryGesture||drag)return;
+ if(tool==='symcut'){setTool('select');status('Kesim iptal edildi.');return;}
+ const m=current();if(!m?.vertices.length)return status('Kesmek için dolu bir nesne seç.');
+ const range=m.vertices.reduce(([a,b],p)=>[Math.min(a,p[0]),Math.max(b,p[0])],[Infinity,-Infinity]);
+ if(range[1]-range[0]<1e-10)return status('Seçili nesnenin X yönünde genişliği yok.');
+ chooseView(activePane,'front');
+ symDraft={i:activePane,object:active,range,x:range[0]<0&&range[1]>0?0:(range[0]+range[1])/2,side:0};
+ setTool('symcut');status('Dikey kesim çizgisini fareyle yerleştir ve tıkla. X=0 için 0 tuşuna bas. Esc: iptal.');
+}
+function moveSymDraft(p,x){
+ if(!symDraft||panes[symDraft.i]!==p||$('symDialog').open)return;
+ const v=camera(p).unproject(x,0,0)[0];symDraft.x=$('snap').checked?Math.round(v*10)/10:v;schedule();
+}
+function updateSymDialog(){
+ if(!symDraft)return;
+ const input=$('symX'),x=Number(input.value);
+ const ok=input.value!==''&&Number.isFinite(x)&&Math.abs(x)<=maxCoord;
+ $('symLeft').disabled=!ok||x<=symDraft.range[0]+1e-9;
+ $('symRight').disabled=!ok||x>=symDraft.range[1]-1e-9;
+ if(ok){symDraft.x=x;schedule();}
+}
+function chooseCutSide(){
+ if(!symDraft||$('symDialog').open)return;
+ $('symDialog').returnValue='cancel';
+ $('symObject').textContent=current()?.name??'Seçili nesne';
+ $('symX').value=+symDraft.x.toPrecision(10);updateSymDialog();
+ $('symDialog').showModal();
+}
+function paintSymGuide(ctx,cam,i){
+ if(!symDraft||symDraft.i!==i)return;
+ const x=cam.project([symDraft.x,0,0])[0],w=cam.w,h=cam.h;
+ ctx.save();
+ const k=clamp(x,0,w);
+ ctx.fillStyle=symDraft.side<0?'#62b9ff40':'#62b9ff16';ctx.fillRect(0,0,k,h);
+ ctx.fillStyle=symDraft.side>0?'#f9b25042':'#f9b25015';ctx.fillRect(k,0,w-k,h);
+ ctx.beginPath();ctx.setLineDash([8,5]);ctx.moveTo(k,0);ctx.lineTo(k,h);ctx.strokeStyle='#ffda91';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+ ctx.font='600 12px system-ui';ctx.textBaseline='top';
+ ctx.fillStyle='#b9defa';ctx.fillText('SOL · −X',Math.max(9,k/2-26),36);
+ ctx.fillStyle='#ffdb9a';ctx.fillText('SAĞ · +X',Math.min(w-67,k+(w-k)/2-22),36);
+ ctx.fillStyle='#ffedcd';ctx.fillText('X = '+symDraft.x.toLocaleString('tr',{maximumFractionDigits:4}),Math.min(w-115,Math.max(8,k+8)),h-27);
+ ctx.restore();
+}
+$('symCut').onclick=beginSymCut;
+$('symX').oninput=updateSymDialog;
+$('symZero').onclick=()=>{$('symX').value=0;updateSymDialog();};
+for(const [id,side] of [['symLeft',-1],['symRight',1]]){
+ const signal=s=>{if(symDraft){symDraft.side=s;schedule();}};
+ $(id).onpointerenter=$(id).onfocus=()=>signal(side);
+ $(id).onpointerleave=$(id).onblur=()=>signal(0);
+}
+$('symDialog').onclose=()=>{
+ const side=$('symDialog').returnValue,d=symDraft;
+ setTool('select');
+ if(!d||!['left','right'].includes(side)){status('Kesim iptal edildi; nesne değişmedi.');return;}
+ if(d.object!==active){status('Seçili nesne değişti. Kesimi yeniden başlat.');return;}
+ edit(side==='left'?'Sol yarı korundu; sağ yarı aynalanıp dikişte birleştirildi.':'Sağ yarı korundu; sol yarı aynalanıp dikişte birleştirildi.',()=>{
+  if($('symX').value==='')throw Error('Kesim X konumunu gir.');
+  models[active]=cutMirror(current(),Number($('symX').value),side==='left'?-1:1);return {mode,select:[]};
+ });
+};
 let pointers=[[0,0],[0,0]];
 panes.forEach((p,i)=>{p.cv.addEventListener('pointermove',e=>{pointers[i]=viewportPoint(p,e);});});
 function beginTransform(which){
@@ -565,7 +729,7 @@ $('removeObject').onclick=()=>edit('Nesne kaldırıldı. Geri alabilirsin.',()=>
 $('rename').onclick=()=>{if(!current())return;$('newName').value=current().name;$('renameDialog').returnValue='cancel';$('renameDialog').showModal();$('newName').select();};
 $('renameDialog').onclose=()=>{if($('renameDialog').returnValue==='ok')edit('Nesne adı değiştirildi.',()=>{const n=$('newName').value.trim();if(n)current().name=n;});};
 document.addEventListener('keydown',e=>{
- if(e.target.matches('input,textarea,select')||$('renameDialog').open)return;
+ if(e.target.matches('input,textarea,select')||$('renameDialog').open||$('symDialog').open)return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(geometryGesture){
   if(k==='escape'||k==='enter'){e.preventDefault();finishTransform(k==='enter');}
@@ -574,6 +738,8 @@ document.addEventListener('keydown',e=>{
    g.typed=k==='backspace'?(g.typed??'').slice(0,-1):(g.typed??'')+k;stepTransform(g.last);status('Extrude: '+(g.typed||g.amount.toFixed(3))+' · Enter onay, Esc iptal.');}
   return;
  }
+ if(e.altKey&&k==='x'){e.preventDefault();beginSymCut();return;}
+ if(tool==='symcut'&&(k==='0'||k==='escape')){e.preventDefault();if(k==='0'){symDraft.x=0;chooseCutSide();}else{setTool('select');status('Kesim iptal edildi.');}return;}
  if(mod&&k==='z'){e.preventDefault();undo(e.shiftKey);return;}
  if(mod&&k==='y'){e.preventDefault();undo(true);return;}if(mod||e.altKey||e.repeat)return;
  const viewKey={Numpad1:'front',Numpad3:'right',Numpad7:'top'}[e.code];

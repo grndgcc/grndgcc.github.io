@@ -89,6 +89,7 @@ function draw(){
  });
  if(drag?.kind==='box'&&drag.i===i){const {origin,last}=drag;ctx.fillStyle='#ffcb7131';ctx.strokeStyle='#ffcf73';ctx.lineWidth=1;ctx.setLineDash([6,3]);
  ctx.fillRect(origin[0],origin[1],last[0]-origin[0],last[1]-origin[1]);ctx.strokeRect(origin[0],origin[1],last[0]-origin[0],last[1]-origin[1]);ctx.setLineDash([]);}
+ paintSymGuide(ctx,cam,i);
  p.drawable={cam,sets,faces};showRef(p,cam);
  }
 }
@@ -146,6 +147,10 @@ for(const [i,p] of panes.entries()){
  p.cv.addEventListener('wheel',e=>{if(geometryGesture)return;e.preventDefault();p.zoom=clamp(p.zoom*Math.exp(-e.deltaY*.0012),.045,45);schedule();},{passive:false});
  p.cv.addEventListener('pointerdown',e=>{
   if(drag||e.button>2)return;e.preventDefault();p.cv.focus({preventScroll:true});const a=viewportPoint(p,e);activePane=i;updatePanes();
+  if(tool==='symcut'){
+   if(e.button===2){setTool('select');status('Kesim iptal edildi.');return;}
+   if(e.button===0&&symDraft?.i===i){moveSymDraft(p,a[0]);chooseCutSide();}return;
+  }
   if(geometryGesture){if(e.button===2){finishTransform(false);return;}finishTransform(true);return;}
   if(e.button===2||e.altKey||e.button===1){drag={i,id:e.pointerId,kind:e.button===1||e.shiftKey?'pan':'orbit',origin:a,pan:[...p.pan],yaw:p.yaw,pitch:p.pitch};p.cv.setPointerCapture(e.pointerId);return;}
   if(tool==='point'){placePoint(p,...a);return;}
@@ -157,6 +162,7 @@ for(const [i,p] of panes.entries()){
  });
  p.cv.addEventListener('pointermove',e=>{
   const a=viewportPoint(p,e);
+  if(tool==='symcut'){moveSymDraft(p,a[0]);return;}
   if(!drag&&geometryGesture?.i===i){stepTransform(a);return;}
   if(!drag||drag.id!==e.pointerId||drag.i!==i)return;
   const [dx,dy]=sub(a,drag.origin);

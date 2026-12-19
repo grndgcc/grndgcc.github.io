@@ -31,3 +31,8 @@ dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;p
 @media(min-width:900px){body{height:100dvh}}
 @media(max-width:899px){main{grid-template-columns:1fr 1fr}.workspace{grid-column:1/-1;grid-row:1}.panes{min-height:57vh}aside{border-top:1px solid var(--line)}}
 @media(max-width:560px){.brand small{display:none}.brand,.files{flex:1 0 auto}.panes{flex-direction:column}.pane+.pane{border-left:0;border-top:1px solid var(--line)}.pane{min-height:38vh}}
+#symDialog{width:min(390px,calc(100vw - 32px))}
+#symDialog h2{margin-top:0;font-size:12px}
+#symHint{color:var(--soft);line-height:1.55}
+#symLeft{color:#c3e3ff;border-color:#587897}#symRight{color:#ffd48d;border-color:#8f6738}
+#symLeft:enabled:hover,#symRight:enabled:hover{background:#364152}

@@ -8,6 +8,7 @@ function refresh(){
  $('undo').disabled=!saved.length;$('redo').disabled=!future.length;
  $('stats').textContent=current()?current().vertices.length.toLocaleString('tr')+' nokta · '+reloadTopo()[active].size.toLocaleString('tr')+' kenar · '+current().faces.length.toLocaleString('tr')+' yüz · '+selection.size+' seçili':'Sahne boş';
  $('rename').disabled=$('removeObject').disabled=!current();$('obj').disabled=!models.length;
+ $('symCut').disabled=!current()?.vertices.length;
  schedule();
 }
 const stateCopy=()=>({models:structuredClone(models),active,mode,select:[...selection]});
@@ -61,10 +62,12 @@ function vectorForExtrude(){
 function exactExtrude(){edit('Seçim dışa uzatıldı.',()=>extrude(selected(),mode,selection,vectorForExtrude(),amount()));}
 function exactMove(){edit('Seçim taşındı.',()=>{const m=selected();const ids=selectedVertices(m,mode,selection),a=axisVector[$('axis').value]??camera(panes[activePane]).r;const d=mul(a,amount());for(const i of ids)m.vertices[i]=add(m.vertices[i],d);});}
 function setTool(t){
- tool=t;$('cursorMode').classList.toggle('on',tool==='point');$('boxMode').classList.toggle('on',tool==='box');
+ if(t!=='symcut')symDraft=null;
+ tool=t;$('symCut').classList.toggle('on',t==='symcut');$('symCut').setAttribute('aria-pressed',String(t==='symcut'));$('cursorMode').classList.toggle('on',tool==='point');$('boxMode').classList.toggle('on',tool==='box');
  for(const p of panes)p.cv.style.cursor=tool==='select'?'default':'crosshair';
  if(tool==='point')status('Nokta yerleştirme: tuvale tıkla, ardından F ile kenar/yüz kur. Esc: çık.');
  if(tool==='box')status('Kutu seçim: tuvalde bir dikdörtgen sürükle.');
+ schedule();
 }
 function placePoint(p,x,y){edit('Nokta çizim düzlemine eklendi.',()=>{
  const m=current();if(!m)throw Error('Önce boş ağ veya başka bir nesne ekle.');
@@ -74,6 +77,68 @@ function placePoint(p,x,y){edit('Nokta çizim düzlemine eklendi.',()=>{
  let v=camera(p).unproject(x,y,depth);if($('snap').checked)v=v.map(a=>Math.round(a*10)/10);
  const ids=mode==='v'?[...selection]:[];ids.push(m.vertices.length);m.vertices.push(v);return {mode:'v',select:ids};
  });}
+let symDraft=null;
+function beginSymCut(){
+ if(geometryGesture||drag)return;
+ if(tool==='symcut'){setTool('select');status('Kesim iptal edildi.');return;}
+ const m=current();if(!m?.vertices.length)return status('Kesmek için dolu bir nesne seç.');
+ const range=m.vertices.reduce(([a,b],p)=>[Math.min(a,p[0]),Math.max(b,p[0])],[Infinity,-Infinity]);
+ if(range[1]-range[0]<1e-10)return status('Seçili nesnenin X yönünde genişliği yok.');
+ chooseView(activePane,'front');
+ symDraft={i:activePane,object:active,range,x:range[0]<0&&range[1]>0?0:(range[0]+range[1])/2,side:0};
+ setTool('symcut');status('Dikey kesim çizgisini fareyle yerleştir ve tıkla. X=0 için 0 tuşuna bas. Esc: iptal.');
+}
+function moveSymDraft(p,x){
+ if(!symDraft||panes[symDraft.i]!==p||$('symDialog').open)return;
+ const v=camera(p).unproject(x,0,0)[0];symDraft.x=$('snap').checked?Math.round(v*10)/10:v;schedule();
+}
+function updateSymDialog(){
+ if(!symDraft)return;
+ const input=$('symX'),x=Number(input.value);
+ const ok=input.value!==''&&Number.isFinite(x)&&Math.abs(x)<=maxCoord;
+ $('symLeft').disabled=!ok||x<=symDraft.range[0]+1e-9;
+ $('symRight').disabled=!ok||x>=symDraft.range[1]-1e-9;
+ if(ok){symDraft.x=x;schedule();}
+}
+function chooseCutSide(){
+ if(!symDraft||$('symDialog').open)return;
+ $('symDialog').returnValue='cancel';
+ $('symObject').textContent=current()?.name??'Seçili nesne';
+ $('symX').value=+symDraft.x.toPrecision(10);updateSymDialog();
+ $('symDialog').showModal();
+}
+function paintSymGuide(ctx,cam,i){
+ if(!symDraft||symDraft.i!==i)return;
+ const x=cam.project([symDraft.x,0,0])[0],w=cam.w,h=cam.h;
+ ctx.save();
+ const k=clamp(x,0,w);
+ ctx.fillStyle=symDraft.side<0?'#62b9ff40':'#62b9ff16';ctx.fillRect(0,0,k,h);
+ ctx.fillStyle=symDraft.side>0?'#f9b25042':'#f9b25015';ctx.fillRect(k,0,w-k,h);
+ ctx.beginPath();ctx.setLineDash([8,5]);ctx.moveTo(k,0);ctx.lineTo(k,h);ctx.strokeStyle='#ffda91';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+ ctx.font='600 12px system-ui';ctx.textBaseline='top';
+ ctx.fillStyle='#b9defa';ctx.fillText('SOL · −X',Math.max(9,k/2-26),36);
+ ctx.fillStyle='#ffdb9a';ctx.fillText('SAĞ · +X',Math.min(w-67,k+(w-k)/2-22),36);
+ ctx.fillStyle='#ffedcd';ctx.fillText('X = '+symDraft.x.toLocaleString('tr',{maximumFractionDigits:4}),Math.min(w-115,Math.max(8,k+8)),h-27);
+ ctx.restore();
+}
+$('symCut').onclick=beginSymCut;
+$('symX').oninput=updateSymDialog;
+$('symZero').onclick=()=>{$('symX').value=0;updateSymDialog();};
+for(const [id,side] of [['symLeft',-1],['symRight',1]]){
+ const signal=s=>{if(symDraft){symDraft.side=s;schedule();}};
+ $(id).onpointerenter=$(id).onfocus=()=>signal(side);
+ $(id).onpointerleave=$(id).onblur=()=>signal(0);
+}
+$('symDialog').onclose=()=>{
+ const side=$('symDialog').returnValue,d=symDraft;
+ setTool('select');
+ if(!d||!['left','right'].includes(side)){status('Kesim iptal edildi; nesne değişmedi.');return;}
+ if(d.object!==active){status('Seçili nesne değişti. Kesimi yeniden başlat.');return;}
+ edit(side==='left'?'Sol yarı korundu; sağ yarı aynalanıp dikişte birleştirildi.':'Sağ yarı korundu; sol yarı aynalanıp dikişte birleştirildi.',()=>{
+  if($('symX').value==='')throw Error('Kesim X konumunu gir.');
+  models[active]=cutMirror(current(),Number($('symX').value),side==='left'?-1:1);return {mode,select:[]};
+ });
+};
 let pointers=[[0,0],[0,0]];
 panes.forEach((p,i)=>{p.cv.addEventListener('pointermove',e=>{pointers[i]=viewportPoint(p,e);});});
 function beginTransform(which){
@@ -147,7 +212,7 @@ $('removeObject').onclick=()=>edit('Nesne kaldırıldı. Geri alabilirsin.',()=>
 $('rename').onclick=()=>{if(!current())return;$('newName').value=current().name;$('renameDialog').returnValue='cancel';$('renameDialog').showModal();$('newName').select();};
 $('renameDialog').onclose=()=>{if($('renameDialog').returnValue==='ok')edit('Nesne adı değiştirildi.',()=>{const n=$('newName').value.trim();if(n)current().name=n;});};
 document.addEventListener('keydown',e=>{
- if(e.target.matches('input,textarea,select')||$('renameDialog').open)return;
+ if(e.target.matches('input,textarea,select')||$('renameDialog').open||$('symDialog').open)return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(geometryGesture){
   if(k==='escape'||k==='enter'){e.preventDefault();finishTransform(k==='enter');}
@@ -156,6 +221,8 @@ document.addEventListener('keydown',e=>{
    g.typed=k==='backspace'?(g.typed??'').slice(0,-1):(g.typed??'')+k;stepTransform(g.last);status('Extrude: '+(g.typed||g.amount.toFixed(3))+' · Enter onay, Esc iptal.');}
   return;
  }
+ if(e.altKey&&k==='x'){e.preventDefault();beginSymCut();return;}
+ if(tool==='symcut'&&(k==='0'||k==='escape')){e.preventDefault();if(k==='0'){symDraft.x=0;chooseCutSide();}else{setTool('select');status('Kesim iptal edildi.');}return;}
  if(mod&&k==='z'){e.preventDefault();undo(e.shiftKey);return;}
  if(mod&&k==='y'){e.preventDefault();undo(true);return;}if(mod||e.altKey||e.repeat)return;
  const viewKey={Numpad1:'front',Numpad3:'right',Numpad7:'top'}[e.code];

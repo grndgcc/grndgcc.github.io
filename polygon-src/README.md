@@ -13,3 +13,11 @@
 - `node --test mesh.test.cjs` çekirdek topoloji testlerini çalıştırır.
 - `CHROMIUM=/yol/chromium node browser.test.cjs` için Playwright kurulmuş olmalı ve derlenmiş HTML testin yanında bulunmalı.
 - Aşamalar: [Yol-Haritasi.md](Yol-Haritasi.md).
+
+## Kes ve aynala (v02)
+1. Sağdan simetrikleştirilecek nesneyi seç. **Kes ve aynala** veya **Alt+X** ön görünüşe geçer.
+2. Dikey çizgiyi fareyle yerleştirip tıkla. Dünya merkezinden kesmek için **0** tuşuna bas veya pencerede **X = 0**’ı seç. İstersen kesin X değerini yaz.
+3. **Solu koru** (çizginin −X tarafı) ya da **Sağı koru** (+X) seç. Diğer yarı silinir, ayna kopyası kesim dikişinde aynı noktaları kullanır. Esc iptal, Ctrl+Z geri al.
+4. Bu işlem yalnız seçilen nesneye uygulanır. Çizgiye değen dışbükey yüzler gerektiğinde kesilir; birden çok parçaya ayrılabilen içbükey yüzler yerel olarak üçgenleştirilebilir. Önceden açık veya üst üste binen geometri otomatik onarılmaz. Bu araç canlı bir modifier değil, tek seferlik simetrikleştirmedir.
+
+Topoloji sınamaları: `node --test mesh.test.cjs symmetry.test.cjs`.

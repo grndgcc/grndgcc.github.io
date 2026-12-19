@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-<div class="brand"><span>◈</span><div><strong>Designer Elite</strong><small>POLİGON ATÖLYESİ / 01</small></div></div>
+<div class="brand"><span>◈</span><div><strong>Designer Elite</strong><small>POLİGON ATÖLYESİ / 02</small></div></div>
 <nav aria-label="Çalışma alanı"><a href="./freesculptforai.html">Heykel</a><span aria-current="page">Düzenleme modu</span></nav>
 <div class="files"><button id="open">Dosya aç</button><button id="save">Proje kaydet</button><button id="obj" class="primary">OBJ dışa aktar</button><input id="file" type="file" accept=".json,.obj,.despoly,.desculpt" hidden></div>
 </header>
@@ -30,6 +30,7 @@
 <button id="divide">Yüzleri böl</button>
 <button id="merge">Ortada birleştir <kbd>M</kbd></button>
 <button id="flip">Normalleri çevir</button>
+<button id="symCut" title="X düzleminde seçili nesneyi kes ve bir yarısını aynala">Kes ve aynala <kbd>Alt+X</kbd></button>
 <button id="remove">Seçiliyi sil <kbd>X</kbd></button>
 </div></section>
 <section><h2>Geçmiş</h2><div class="grid two"><button id="undo">Geri al</button><button id="redo">Yinele</button></div></section>
@@ -60,6 +61,13 @@
 </aside>
 </main>
 <footer><span id="status" role="status">Hazır. Dörtgeni seç veya boş ağ ekleyip V ile kendi noktalarını koy.</span><span id="stats"></span></footer>
+<dialog id="symDialog" aria-labelledby="symTitle">
+<form method="dialog"><h2 id="symTitle">Hangi yarı kalsın?</h2>
+<p id="symObject"></p><p id="symHint">Seçmediğin yarı silinecek. Seçtiğin yarının aynası, kesim çizgisindeki ortak noktalarla birleştirilecek.</p>
+<div class="field"><label for="symX">Kesim X</label><input id="symX" type="number" step="any"></div>
+<div class="grid two"><button id="symLeft" value="left">Solu koru</button><button id="symRight" value="right">Sağı koru</button></div>
+<div class="grid two"><button id="symZero" type="button">X = 0</button><button value="cancel" formnovalidate autofocus>İptal</button></div></form>
+</dialog>
 <dialog id="renameDialog"><form method="dialog"><label for="newName">Nesne adı</label><input id="newName" maxlength="80" required><div class="grid two"><button value="cancel" formnovalidate>İptal</button><button value="ok" class="primary">Kaydet</button></div></form></dialog>
 <script>/* JS */</script>
 </body></html>
