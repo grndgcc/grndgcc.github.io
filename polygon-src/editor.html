@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Designer Elite · Poligon Düzenleme</title>
+<style>/* CSS */</style>
+</head>
+<body>
+<header>
+<div class="brand"><span>◈</span><div><strong>Designer Elite</strong><small>POLİGON ATÖLYESİ / 01</small></div></div>
+<nav aria-label="Çalışma alanı"><a href="./freesculptforai.html">Heykel</a><span aria-current="page">Düzenleme modu</span></nav>
+<div class="files"><button id="open">Dosya aç</button><button id="save">Proje kaydet</button><button id="obj" class="primary">OBJ dışa aktar</button><input id="file" type="file" accept=".json,.obj,.despoly,.desculpt" hidden></div>
+</header>
+<main>
+<aside aria-label="Topoloji araçları">
+<section><h2>Seçim modu</h2><div class="grid" id="modes">
+<button data-mode="v" class="on">Nokta <kbd>1</kbd></button><button data-mode="e">Kenar <kbd>2</kbd></button><button data-mode="f">Yüz <kbd>3</kbd></button>
+</div></section>
+<section><h2>Düzenle</h2><div class="tools">
+<button id="cursorMode">Nokta yerleştir <kbd>V</kbd></button>
+<button id="boxMode">Kutu seçim <kbd>B</kbd></button>
+<button data-transform="g">Taşı <kbd>G</kbd></button>
+<button data-transform="r">Döndür <kbd>R</kbd></button>
+<button data-transform="s">Ölçekle <kbd>S</kbd></button>
+<button id="makeFace">Kenar / yüz yap <kbd>F</kbd></button>
+<button id="extrude">Dışa uzat <kbd>E</kbd></button>
+<button id="inset">İç yüz oluştur <kbd>I</kbd></button>
+<button id="divide">Yüzleri böl</button>
+<button id="merge">Ortada birleştir <kbd>M</kbd></button>
+<button id="flip">Normalleri çevir</button>
+<button id="remove">Seçiliyi sil <kbd>X</kbd></button>
+</div></section>
+<section><h2>Geçmiş</h2><div class="grid two"><button id="undo">Geri al</button><button id="redo">Yinele</button></div></section>
+</aside>
+<section class="workspace" aria-label="3B çalışma alanı">
+<div class="toolbar">
+<label for="view">Görünüş</label><select id="view"><option value="front">Ön · Numpad 1</option><option value="right">Sağ · Numpad 3</option><option value="left">Sol</option><option value="back">Arka</option><option value="top">Üst · Numpad 7</option><option value="free">Serbest</option></select>
+<button id="dual" aria-pressed="false">İki görünüş</button><button id="frame">Kadrajla <kbd>Home</kbd></button><button id="wire" aria-pressed="false">X-Ray</button>
+</div>
+<div class="panes"><div class="pane" id="pane0"><img alt="" hidden><canvas tabindex="0" aria-label="Birincil 3B görünüş"></canvas><div class="viewBadge"></div></div><div class="pane" id="pane1" hidden><img alt="" hidden><canvas tabindex="0" aria-label="İkincil 3B görünüş"></canvas><div class="viewBadge"></div></div></div>
+<div class="help">Sol tık: seç · Shift: ekle/çıkar · Alt / sağ sürükle: döndür · Orta sürükle: kaydır · Tekerlek: yakınlaş · A: tümü</div>
+</section>
+<aside class="right" aria-label="Sahne ve özellikler">
+<section><h2>Nesneler</h2><div id="objects" class="tools"></div>
+<div class="grid two"><select aria-label="Nesne türü" id="shape"><option value="empty">Boş ağ</option><option value="quad">Dörtgen</option><option value="cube">Küp</option></select><button id="addObject">Ekle</button></div>
+<div class="grid two"><button id="rename">Adlandır</button><button id="removeObject">Nesneyi kaldır</button></div></section>
+<section><h2>Kesin düzenleme</h2><div class="field"><label for="axis">Eksen</label><select id="axis"><option value="auto">Yüz normali / görünüş</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select></div>
+<div class="field"><label id="amountLabel" for="amount">Miktar</label><input id="amount" type="number" step=".05" value=".25"></div><div class="grid two"><button id="exactMove">Taşı</button><button id="exactExtrude">Extrude</button></div>
+<div class="field"><label for="plane">Çizim derinliği</label><input id="plane" type="number" step=".05" value="0"></div>
+<label class="check"><input id="snap" type="checkbox"> Izgaraya yapıştır (0,1)</label></section>
+<section><h2>Referans paftası</h2><div class="field"><label for="refview">Görünüş</label><select id="refview"><option value="front">Ön</option><option value="right">Sağ</option><option value="left">Sol</option><option value="back">Arka</option><option value="top">Üst</option></select></div>
+<div class="grid two"><button id="refopen">Görsel aç</button><button id="refclear">Kaldır</button><input id="refFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+<label class="check"><input id="refTop" type="checkbox"> Modelin üstüne al</label>
+<label for="refOpacity">Opaklık <output id="refOpacityOut"></output></label><input id="refOpacity" type="range" min="0" max="100" value="48">
+<div class="field"><label for="refSize">Genişlik</label><input id="refSize" type="number" min=".05" max="1000" step=".1" value="4"></div>
+<div class="field"><label for="refX">Yatay</label><input id="refX" type="number" step=".1" value="0"></div>
+<div class="field"><label for="refY">Dikey</label><input id="refY" type="number" step=".1" value="0"></div></section>
+</aside>
+</main>
+<footer><span id="status" role="status">Hazır. Dörtgeni seç veya boş ağ ekleyip V ile kendi noktalarını koy.</span><span id="stats"></span></footer>
+<dialog id="renameDialog"><form method="dialog"><label for="newName">Nesne adı</label><input id="newName" maxlength="80" required><div class="grid two"><button value="cancel" formnovalidate>İptal</button><button value="ok" class="primary">Kaydet</button></div></form></dialog>
+<script>/* JS */</script>
+</body></html>
