@@ -89,7 +89,7 @@ function beginSymCut(){
  setTool('symcut');status('Dikey kesim çizgisini fareyle yerleştir ve tıkla. X=0 için 0 tuşuna bas. Esc: iptal.');
 }
 function moveSymDraft(p,x){
- if(!symDraft||panes[symDraft.i]!==p||$('symDialog').open)return;
+ if(!symDraft||panes[symDraft.i]!==p||$('symDialog').open||$('baseDialog').open)return;
  const v=camera(p).unproject(x,0,0)[0];symDraft.x=$('snap').checked?Math.round(v*10)/10:v;schedule();
 }
 function updateSymDialog(){
@@ -101,7 +101,7 @@ function updateSymDialog(){
  if(ok){symDraft.x=x;schedule();}
 }
 function chooseCutSide(){
- if(!symDraft||$('symDialog').open)return;
+ if(!symDraft||$('symDialog').open||$('baseDialog').open)return;
  $('symDialog').returnValue='cancel';
  $('symObject').textContent=current()?.name??'Seçili nesne';
  $('symX').value=+symDraft.x.toPrecision(10);updateSymDialog();
@@ -212,7 +212,7 @@ $('removeObject').onclick=()=>edit('Nesne kaldırıldı. Geri alabilirsin.',()=>
 $('rename').onclick=()=>{if(!current())return;$('newName').value=current().name;$('renameDialog').returnValue='cancel';$('renameDialog').showModal();$('newName').select();};
 $('renameDialog').onclose=()=>{if($('renameDialog').returnValue==='ok')edit('Nesne adı değiştirildi.',()=>{const n=$('newName').value.trim();if(n)current().name=n;});};
 document.addEventListener('keydown',e=>{
- if(e.target.matches('input,textarea,select')||$('renameDialog').open||$('symDialog').open)return;
+ if(e.target.matches('input,textarea,select')||$('renameDialog').open||$('symDialog').open||$('baseDialog').open)return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(geometryGesture){
   if(k==='escape'||k==='enter'){e.preventDefault();finishTransform(k==='enter');}

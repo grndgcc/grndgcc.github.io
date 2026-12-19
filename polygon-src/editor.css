@@ -36,3 +36,13 @@ dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;p
 #symHint{color:var(--soft);line-height:1.55}
 #symLeft{color:#c3e3ff;border-color:#587897}#symRight{color:#ffd48d;border-color:#8f6738}
 #symLeft:enabled:hover,#symRight:enabled:hover{background:#364152}
+#baseDialog{width:min(770px,calc(100vw - 22px));max-height:90dvh;padding:0;overflow:auto}
+.catalogHead,.catalogBar,.catalogFooter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 16px}
+.catalogHead{justify-content:space-between;border-bottom:1px solid var(--line)}.catalogHead h2{font-size:14px;margin:0 0 6px}.catalogHead p{color:var(--soft);margin:0}
+.catalogBar{border-bottom:1px solid var(--line)}#baseState{color:var(--soft);font-size:12px}
+.catalogCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(151px,1fr));gap:10px;padding:14px}
+.catalogFoot{color:var(--soft);line-height:1.55}.catalogFooter{justify-content:flex-end;border-top:1px solid var(--line)}#baseClear{margin-right:auto}
+.baseCard{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;overflow:hidden}
+.baseCard>img,.baseCard>.baseArt{width:100%;height:145px;object-fit:contain;background:radial-gradient(ellipse at 50% 45%,#3b3e50,#1a1d27);display:grid;place-items:center}
+.baseArt{font-size:38px;color:#fec875}.baseCard strong,.baseCard small{padding:0 10px}.baseCard strong{padding-top:8px}
+.baseCard small{font-size:11px;color:var(--soft);padding-bottom:9px;min-height:45px;padding-top:4px;overflow-wrap:anywhere}

@@ -43,13 +43,23 @@ dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;p
 #symHint{color:var(--soft);line-height:1.55}
 #symLeft{color:#c3e3ff;border-color:#587897}#symRight{color:#ffd48d;border-color:#8f6738}
 #symLeft:enabled:hover,#symRight:enabled:hover{background:#364152}
+#baseDialog{width:min(770px,calc(100vw - 22px));max-height:90dvh;padding:0;overflow:auto}
+.catalogHead,.catalogBar,.catalogFooter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 16px}
+.catalogHead{justify-content:space-between;border-bottom:1px solid var(--line)}.catalogHead h2{font-size:14px;margin:0 0 6px}.catalogHead p{color:var(--soft);margin:0}
+.catalogBar{border-bottom:1px solid var(--line)}#baseState{color:var(--soft);font-size:12px}
+.catalogCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(151px,1fr));gap:10px;padding:14px}
+.catalogFoot{color:var(--soft);line-height:1.55}.catalogFooter{justify-content:flex-end;border-top:1px solid var(--line)}#baseClear{margin-right:auto}
+.baseCard{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;overflow:hidden}
+.baseCard>img,.baseCard>.baseArt{width:100%;height:145px;object-fit:contain;background:radial-gradient(ellipse at 50% 45%,#3b3e50,#1a1d27);display:grid;place-items:center}
+.baseArt{font-size:38px;color:#fec875}.baseCard strong,.baseCard small{padding:0 10px}.baseCard strong{padding-top:8px}
+.baseCard small{font-size:11px;color:var(--soft);padding-bottom:9px;min-height:45px;padding-top:4px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <header>
-<div class="brand"><span>◈</span><div><strong>Designer Elite</strong><small>POLİGON ATÖLYESİ / 02</small></div></div>
+<div class="brand"><span>◈</span><div><strong>Designer Elite</strong><small>POLİGON ATÖLYESİ / 03</small></div></div>
 <nav aria-label="Çalışma alanı"><a href="./freesculptforai.html">Heykel</a><span aria-current="page">Düzenleme modu</span></nav>
-<div class="files"><button id="open">Dosya aç</button><button id="save">Proje kaydet</button><button id="obj" class="primary">OBJ dışa aktar</button><input id="file" type="file" accept=".json,.obj,.despoly,.desculpt" hidden></div>
+<div class="files"><button id="baseOpen">Baz modeller</button><button id="open">Dosya aç</button><button id="save">Proje kaydet</button><button id="obj" class="primary">OBJ dışa aktar</button><input id="file" type="file" accept=".json,.obj,.despoly,.desculpt" hidden></div>
 </header>
 <main>
 <aside aria-label="Topoloji araçları">
@@ -99,6 +109,12 @@ dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;p
 </aside>
 </main>
 <footer><span id="status" role="status">Hazır. Dörtgeni seç veya boş ağ ekleyip V ile kendi noktalarını koy.</span><span id="stats"></span></footer>
+<dialog id="baseDialog" aria-labelledby="baseTitle">
+<div class="catalogHead"><div><h2 id="baseTitle">Baz modeller</h2><p>Düzenlemeye hazır bir model seç veya özel paketini aç.</p></div><button id="baseClose" type="button" aria-label="Kataloğu kapat">Kapat</button></div>
+<div class="catalogBar"><button id="baseImport" type="button">Baz paketi aç (.desbases)</button><input id="baseFile" type="file" accept=".desbases,.json" hidden><span id="baseState" role="status"></span></div>
+<div id="baseCards" class="catalogCards" role="group" aria-label="Baz model seçimi"></div>
+<div class="catalogFooter"><button id="baseClear" type="button">Özel paketleri unut</button><button id="baseAdd" type="button">Sahneye ekle</button><button id="baseStart" class="primary" type="button">Yeni sahnede başlat</button></div>
+</dialog>
 <dialog id="symDialog" aria-labelledby="symTitle">
 <form method="dialog"><h2 id="symTitle">Hangi yarı kalsın?</h2>
 <p id="symObject"></p><p id="symHint">Seçmediğin yarı silinecek. Seçtiğin yarının aynası, kesim çizgisindeki ortak noktalarla birleştirilecek.</p>
@@ -107,6 +123,7 @@ dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;p
 <div class="grid two"><button id="symZero" type="button">X = 0</button><button value="cancel" formnovalidate autofocus>İptal</button></div></form>
 </dialog>
 <dialog id="renameDialog"><form method="dialog"><label for="newName">Nesne adı</label><input id="newName" maxlength="80" required><div class="grid two"><button value="cancel" formnovalidate>İptal</button><button value="ok" class="primary">Kaydet</button></div></form></dialog>
+<script type="application/json" id="embeddedBases">null</script>
 <script>'use strict';
 const CAP={objects:24,vertices:160000,faces:320000,corners:1000000,bytes:48000000};
 const EPS=1e-8, maxCoord=1e8;
@@ -606,7 +623,7 @@ function beginSymCut(){
  setTool('symcut');status('Dikey kesim çizgisini fareyle yerleştir ve tıkla. X=0 için 0 tuşuna bas. Esc: iptal.');
 }
 function moveSymDraft(p,x){
- if(!symDraft||panes[symDraft.i]!==p||$('symDialog').open)return;
+ if(!symDraft||panes[symDraft.i]!==p||$('symDialog').open||$('baseDialog').open)return;
  const v=camera(p).unproject(x,0,0)[0];symDraft.x=$('snap').checked?Math.round(v*10)/10:v;schedule();
 }
 function updateSymDialog(){
@@ -618,7 +635,7 @@ function updateSymDialog(){
  if(ok){symDraft.x=x;schedule();}
 }
 function chooseCutSide(){
- if(!symDraft||$('symDialog').open)return;
+ if(!symDraft||$('symDialog').open||$('baseDialog').open)return;
  $('symDialog').returnValue='cancel';
  $('symObject').textContent=current()?.name??'Seçili nesne';
  $('symX').value=+symDraft.x.toPrecision(10);updateSymDialog();
@@ -729,7 +746,7 @@ $('removeObject').onclick=()=>edit('Nesne kaldırıldı. Geri alabilirsin.',()=>
 $('rename').onclick=()=>{if(!current())return;$('newName').value=current().name;$('renameDialog').returnValue='cancel';$('renameDialog').showModal();$('newName').select();};
 $('renameDialog').onclose=()=>{if($('renameDialog').returnValue==='ok')edit('Nesne adı değiştirildi.',()=>{const n=$('newName').value.trim();if(n)current().name=n;});};
 document.addEventListener('keydown',e=>{
- if(e.target.matches('input,textarea,select')||$('renameDialog').open||$('symDialog').open)return;
+ if(e.target.matches('input,textarea,select')||$('renameDialog').open||$('symDialog').open||$('baseDialog').open)return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(geometryGesture){
   if(k==='escape'||k==='enter'){e.preventDefault();finishTransform(k==='enter');}
@@ -878,5 +895,125 @@ $('file').onchange=async e=>{
  }catch(e){status(e.message||'Dosya açılamadı.');}
 };
 refresh();refControls();updatePanes();fit();
+
+/*
+ * Models stay in this document's storage. Public builds have no embedded
+ * private entries; owner copies can ship without any separate loading step.
+ */
+const baseCatalog=new Map(),sessionPacks=new Map();
+let activeBase=null,baseDB=undefined,baseLoaded=false,baseKind='public';
+const baseSeed=[
+ {id:'builtin:quad',name:'Dörtgen',summary:'Tek dörtgenlik boş başlangıç',models:[primitive('quad')],private:false},
+ {id:'builtin:cube',name:'Küp',summary:'Kapalı dörtgen ağ',models:[primitive('cube')],private:false}
+];
+for(const e of baseSeed)baseCatalog.set(e.id,e);
+function baseStatus(text){$('baseState').textContent=text;}
+function safeCatalogThumb(d){
+ return typeof d==='string'&&d.length<700000&&/^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(d)?d:null;
+}
+function decodeBases(t){
+ const p=typeof t==='string'?JSON.parse(t):t;
+ if(p?.format!=='DesignerEliteBases'||p.version!==1||typeof p.id!=='string'||!/^[a-zA-Z0-9_-]{1,70}$/.test(p.id)||!Array.isArray(p.entries)||!p.entries.length||p.entries.length>24)throw Error('Bu dosya geçerli bir Designer Elite baz modeli paketi değil.');
+ const seen=new Set(),entries=[];
+ for(const a of p.entries){
+  if(!a||typeof a.id!=='string'||!/^[a-zA-Z0-9_-]{1,70}$/.test(a.id)||typeof a.name!=='string'||!a.name.trim()||seen.has(a.id))throw Error('Pakette geçersiz veya yinelenen bir baz model var.');
+  const ms=validateModels(a.models);
+  if(!ms.some(m=>m.vertices.length&&m.faces.length))throw Error('Baz modelde düzenlenebilir yüz yok.');
+  seen.add(a.id);entries.push({id:a.id,name:a.name.trim().slice(0,80),summary:typeof a.summary==='string'?a.summary.slice(0,140):'',thumb:safeCatalogThumb(a.thumb),models:ms});
+ }
+ return {format:'DesignerEliteBases',version:1,id:p.id,entries};
+}
+function registerBases(pack,origin){
+ const key='pack:'+pack.id+'/';
+ for(const id of baseCatalog.keys())if(id.startsWith(key))baseCatalog.delete(id);
+ for(const a of pack.entries)baseCatalog.set(key+a.id,{...a,id:key+a.id,private:true,origin});
+ if(origin==='local')sessionPacks.set(pack.id,pack);
+ if(!activeBase||!baseCatalog.has(activeBase)||activeBase.startsWith('builtin:'))activeBase=key+pack.entries[0].id;
+}
+function catalogRender(){
+ const container=$('baseCards');container.replaceChildren();
+ const entries=[...baseCatalog.values()].sort((a,b)=>Number(b.private)-Number(a.private));
+ for(const a of entries){
+  const button=document.createElement('button');button.type='button';button.className='baseCard';button.dataset.baseId=a.id;
+  button.classList.toggle('on',activeBase===a.id);button.setAttribute('aria-pressed',String(activeBase===a.id));
+  const title=document.createElement('strong');title.textContent=a.name;
+  const detail=document.createElement('small');const count=a.models.reduce((s,m)=>s+m.faces.length,0);
+  detail.textContent=(a.summary?a.summary+' · ':'')+count.toLocaleString('tr')+' yüz';
+  let art;if(a.thumb){art=document.createElement('img');art.src=a.thumb;art.alt='';}else{art=document.createElement('div');art.className='baseArt';art.textContent=a.id.endsWith('cube')?'◇':'□';art.setAttribute('aria-hidden','true');}
+  button.append(art,title,detail);
+  button.onclick=()=>{activeBase=a.id;catalogRender();container.querySelector('[aria-pressed="true"]')?.focus();};container.append(button);
+ }
+ $('baseAdd').disabled=$('baseStart').disabled=!baseCatalog.has(activeBase);$('baseClear').hidden=!sessionPacks.size;
+}
+function openBaseDB(){
+ if(baseDB!==undefined)return baseDB;
+ baseDB=new Promise(resolve=>{
+  try{
+   const request=indexedDB.open('DesignerElitePolygonBasesV1',1);
+   request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('packs'))request.result.createObjectStore('packs',{keyPath:'id'});};
+   request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();baseDB=undefined;};resolve(db);};
+   request.onerror=request.onblocked=()=>resolve(null);
+  }catch{resolve(null);}
+ });
+ return baseDB;
+}
+async function baseStore(mode,action){
+ const db=await openBaseDB();if(!db)return null;
+ return new Promise(resolve=>{
+  try{
+   const tx=db.transaction('packs',mode),req=action(tx.objectStore('packs'));
+   tx.oncomplete=()=>resolve({result:req.result});tx.onerror=tx.onabort=()=>resolve(null);
+  }catch{resolve(null);}
+ });
+}
+async function loadStoredBases(){
+ if(baseLoaded)return;baseLoaded=true;
+ const q=await baseStore('readonly',store=>store.getAll());
+ if(q?.result)for(const obj of q.result){try{registerBases(decodeBases(obj),'local');}catch{/* obsolete/invalid pack is not exposed */}}
+ if(!activeBase)activeBase=baseCatalog.keys().next().value;
+ if($('baseDialog').open)catalogRender();
+ baseStatus(sessionPacks.size?'Kayıtlı özel paket hazır.':baseKind==='private'?'Özel bazlar bu kopyaya dahil.':'Bu siteye özel model yüklenmez; paket tarayıcıda kalır.');
+}
+function addSelectedBase(replace){
+ const a=baseCatalog.get(activeBase);if(!a)return;
+ $('baseDialog').close();
+ edit(a.name+(replace?' ile yeni sahne açıldı.':' sahneye eklendi.'),()=>{
+  const copied=structuredClone(a.models);
+  if(replace){models=copied;active=0;}
+  else{active=models.length;models.push(...copied);}
+  return {mode:'v',select:[]};
+ });
+ fit();
+}
+try{
+ const embedded=JSON.parse($('embeddedBases').textContent);
+ if(embedded){registerBases(decodeBases(embedded),'embedded');baseKind='private';}
+}catch{/* malformed private bundle falls back to empty public catalogue */}
+$('baseOpen').onclick=()=>{
+ if(geometryGesture||drag||$('baseDialog').open)return;
+ if(!activeBase)activeBase=baseCatalog.keys().next().value;catalogRender();$('baseDialog').showModal();void loadStoredBases();
+};
+$('baseClose').onclick=()=>$('baseDialog').close();
+$('baseImport').onclick=()=>$('baseFile').click();
+$('baseStart').onclick=()=>addSelectedBase(true);$('baseAdd').onclick=()=>addSelectedBase(false);
+$('baseFile').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(f.size>20*1024*1024){baseStatus('Baz paketi 20 MB sınırını aşıyor.');return;}
+ try{
+  const pack=decodeBases(await f.text());registerBases(pack,'local');catalogRender();
+  const savedPack=await baseStore('readwrite',store=>store.put(pack));
+  baseStatus(pack.entries.length+' baz eklendi. '+(savedPack?'Bu tarayıcıda saklandı.':'Yalnız bu sekmede kullanılabilir.'));
+ }catch(error){baseStatus(error?.message||'Paket açılamadı.');}
+};
+$('baseClear').onclick=async()=>{
+ const savedPack=await baseStore('readwrite',store=>store.clear());
+ if(!savedPack&&sessionPacks.size){baseStatus('Tarayıcının yerel depolaması temizlenemedi.');return;}
+ for(const [id,a] of baseCatalog)if(a.origin==='local')baseCatalog.delete(id);
+ sessionPacks.clear();
+ // Restore bundled entries if they had been temporarily shadowed by a local import.
+ try{const b=JSON.parse($('embeddedBases').textContent);if(b)registerBases(decodeBases(b),'embedded');}catch{}
+ activeBase=[...baseCatalog.values()].find(x=>x.private)?.id??baseCatalog.keys().next().value;
+ catalogRender();baseStatus('Yerel özel paketler unutuldu. Sahneye eklenmiş modeller değişmedi.');
+};
 </script>
 </body></html>

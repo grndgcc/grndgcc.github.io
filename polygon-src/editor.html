@@ -9,9 +9,9 @@
 </head>
 <body>
 <header>
-<div class="brand"><span>◈</span><div><strong>Designer Elite</strong><small>POLİGON ATÖLYESİ / 02</small></div></div>
+<div class="brand"><span>◈</span><div><strong>Designer Elite</strong><small>POLİGON ATÖLYESİ / 03</small></div></div>
 <nav aria-label="Çalışma alanı"><a href="./freesculptforai.html">Heykel</a><span aria-current="page">Düzenleme modu</span></nav>
-<div class="files"><button id="open">Dosya aç</button><button id="save">Proje kaydet</button><button id="obj" class="primary">OBJ dışa aktar</button><input id="file" type="file" accept=".json,.obj,.despoly,.desculpt" hidden></div>
+<div class="files"><button id="baseOpen">Baz modeller</button><button id="open">Dosya aç</button><button id="save">Proje kaydet</button><button id="obj" class="primary">OBJ dışa aktar</button><input id="file" type="file" accept=".json,.obj,.despoly,.desculpt" hidden></div>
 </header>
 <main>
 <aside aria-label="Topoloji araçları">
@@ -61,6 +61,12 @@
 </aside>
 </main>
 <footer><span id="status" role="status">Hazır. Dörtgeni seç veya boş ağ ekleyip V ile kendi noktalarını koy.</span><span id="stats"></span></footer>
+<dialog id="baseDialog" aria-labelledby="baseTitle">
+<div class="catalogHead"><div><h2 id="baseTitle">Baz modeller</h2><p>Düzenlemeye hazır bir model seç veya özel paketini aç.</p></div><button id="baseClose" type="button" aria-label="Kataloğu kapat">Kapat</button></div>
+<div class="catalogBar"><button id="baseImport" type="button">Baz paketi aç (.desbases)</button><input id="baseFile" type="file" accept=".desbases,.json" hidden><span id="baseState" role="status"></span></div>
+<div id="baseCards" class="catalogCards" role="group" aria-label="Baz model seçimi"></div>
+<div class="catalogFooter"><button id="baseClear" type="button">Özel paketleri unut</button><button id="baseAdd" type="button">Sahneye ekle</button><button id="baseStart" class="primary" type="button">Yeni sahnede başlat</button></div>
+</dialog>
 <dialog id="symDialog" aria-labelledby="symTitle">
 <form method="dialog"><h2 id="symTitle">Hangi yarı kalsın?</h2>
 <p id="symObject"></p><p id="symHint">Seçmediğin yarı silinecek. Seçtiğin yarının aynası, kesim çizgisindeki ortak noktalarla birleştirilecek.</p>
@@ -69,5 +75,6 @@
 <div class="grid two"><button id="symZero" type="button">X = 0</button><button value="cancel" formnovalidate autofocus>İptal</button></div></form>
 </dialog>
 <dialog id="renameDialog"><form method="dialog"><label for="newName">Nesne adı</label><input id="newName" maxlength="80" required><div class="grid two"><button value="cancel" formnovalidate>İptal</button><button value="ok" class="primary">Kaydet</button></div></form></dialog>
+<script type="application/json" id="embeddedBases">/* BASEPACK */</script>
 <script>/* JS */</script>
 </body></html>

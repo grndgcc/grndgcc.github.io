@@ -21,3 +21,7 @@
 4. Bu işlem yalnız seçilen nesneye uygulanır. Çizgiye değen dışbükey yüzler gerektiğinde kesilir; birden çok parçaya ayrılabilen içbükey yüzler yerel olarak üçgenleştirilebilir. Önceden açık veya üst üste binen geometri otomatik onarılmaz. Bu araç canlı bir modifier değil, tek seferlik simetrikleştirmedir.
 
 Topoloji sınamaları: `node --test mesh.test.cjs symmetry.test.cjs`.
+
+## Baz modeller (v03)
+
+**Baz modeller → Baz paketi aç (.desbases)** ile kendi paketini içe aktar. Paketteki seçeneklerin önizlemesi ve yüz sayısı görünür. **Yeni sahnede başlat** mevcut sahnenin yerine seçilen modelin kopyasını koyar; **Sahneye ekle** mevcut nesneleri korur. Her iki işlem de geri alınabilir. Kataloğun aslına sahne düzenlemeleri yansımaz. Özel veriler sunucuya gönderilmez; tarayıcı izin verirse sonraki açılışlar için yerelde saklanır. Kaynağı olan özel HTML’de paket ayrıca açılamadan seçilebilir.
